@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Expense Tracker</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom styles for better select arrow */
+        select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: none; /* Remove default arrow */
+        }
+        /* Hide number input arrows */
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* Styles for the blur effect and modal */
+        .blur-background {
+            filter: blur(5px); /* Apply blur effect */
+            pointer-events: none; /* Disable interaction with blurred elements */
+            transition: filter 0.3s ease-in-out;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5); /* Semi-transparent black overlay */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000; /* Ensure it's on top */
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2.5rem; /* 40px */
+            border-radius: 1.5rem; /* 24px */
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            max-width: 28rem; /* 448px */
+            width: 90%;
+            position: relative;
+            transform: translateY(-20px);
+            transition: transform 0.3s ease-in-out;
+        }
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+        .message-box {
+            background-color: #fef2f2; /* red-50 */
+            border: 1px solid #fca5a5; /* red-300 */
+            color: #ef4444; /* red-500 */
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            display: none; /* Hidden by default */
+        }
+        .message-box.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-indigo-50 to-purple-100 p-4 sm:p-6 lg:p-8 text-gray-800">
+    <div id="main-content" class="transition-filter duration-300">
+        <div class="max-w-4xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden">
+            <!-- Header -->
+            <header class="bg-gradient-to-r from-purple-600 to-indigo-700 text-white p-6 sm:p-8 rounded-t-3xl text-center">
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-2">Expense Tracker</h1>
+                <p class="text-lg opacity-90">Manage your spending with ease</p>
+                <div class="mt-4 flex items-center justify-center space-x-4">
+                    <span id="welcome-message" class="text-sm"></span>
+                    <a href="#" id="auth-link" class="text-white hover:underline text-sm opacity-90"></a>
+                </div>
+            </header>
+
+            <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Expense Form -->
+                <section class="bg-gray-50 p-6 rounded-2xl shadow-inner">
+                    <h2 class="text-2xl font-semibold text-gray-700 mb-6 flex items-center">
+                        <i data-lucide="plus" class="mr-2 text-purple-500"></i>
+                        <span id="form-title">Add New Expense</span>
+                    </h2>
+                    <form id="expense-form" class="space-y-4">
+                        <div>
+                            <label for="description" class="block text-sm font-medium text-gray-700 mb-1">
+                                Description
+                            </label>
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    id="description"
+                                    name="description"
+                                    class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 transition duration-200"
+                                    placeholder="e.g., Groceries, Dinner"
+                                    required
+                                />
+                                <i data-lucide="list-filter" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="amount" class="block text-sm font-medium text-gray-700 mb-1">
+                                Amount
+                            </label>
+                            <div class="relative">
+                                <input
+                                    type="number"
+                                    id="amount"
+                                    name="amount"
+                                    class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 transition duration-200"
+                                    placeholder="e.g., 50.00"
+                                    step="0.01"
+                                    required
+                                />
+                                <i data-lucide="dollar-sign" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="date" class="block text-sm font-medium text-gray-700 mb-1">
+                                Date
+                            </label>
+                            <div class="relative">
+                                <input
+                                    type="date"
+                                    id="date"
+                                    name="date"
+                                    class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 transition duration-200"
+                                    required
+                                />
+                                <i data-lucide="calendar" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="category" class="block text-sm font-medium text-gray-700 mb-1">
+                                Category
+                            </label>
+                            <div class="relative">
+                                <select
+                                    id="category"
+                                    name="category"
+                                    class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg appearance-none focus:ring-purple-500 focus:border-purple-500 transition duration-200 bg-white"
+                                >
+                                    <option value="Food">Food</option>
+                                    <option value="Transport">Transport</option>
+                                    <option value="Utilities">Utilities</option>
+                                    <option value="Entertainment">Entertainment</option>
+                                    <option value="Shopping">Shopping</option>
+                                    <option value="Health">Health</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <i data-lucide="tag" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                                    &#9660; <!-- Down arrow for select -->
+                                </span>
+                            </div>
+                        </div>
+                        <button
+                            type="submit"
+                            id="submit-button"
+                            class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold text-lg shadow-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition duration-300 ease-in-out transform hover:-translate-y-0.5"
+                        >
+                            Add Expense
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Expense List and Chart -->
+                <section class="lg:col-span-1">
+                    <div class="bg-gray-50 p-6 rounded-2xl shadow-inner mb-8">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-6 flex items-center">
+                            <i data-lucide="bar-chart-2" class="mr-2 text-purple-500"></i>
+                            Expense Summary
+                        </h2>
+                        <div class="flex flex-col sm:flex-row gap-4 mb-4">
+                            <div class="relative flex-grow">
+                                <select
+                                    id="filter-category"
+                                    class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg appearance-none focus:ring-purple-500 focus:border-purple-500 transition duration-200 bg-white"
+                                >
+                                    <option value="All">All Categories</option>
+                                    <option value="Food">Food</option>
+                                    <option value="Transport">Transport</option>
+                                    <option value="Utilities">Utilities</option>
+                                    <option value="Entertainment">Entertainment</option>
+                                    <option value="Shopping">Shopping</option>
+                                    <option value="Health">Health</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <i data-lucide="tag" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                                    &#9660;
+                                </span>
+                            </div>
+                            <div class="relative flex-grow">
+                                <select
+                                    id="sort-by"
+                                    class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg appearance-none focus:ring-purple-500 focus:border-purple-500 transition duration-200 bg-white"
+                                >
+                                    <option value="date-desc">Date (Newest First)</option>
+                                    <option value="date-asc">Date (Oldest First)</option>
+                                    <option value="amount-desc">Amount (High to Low)</option>
+                                    <option value="amount-asc">Amount (Low to High)</option>
+                                </select>
+                                <i data-lucide="arrow-down-up" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size="18"></i>
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+                                    &#9660;
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="h-64 mb-6">
+                            <canvas id="expenseChart"></canvas>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-700 mb-4">Recent Expenses</h3>
+                        <ul id="expense-list" class="space-y-3">
+                            <!-- Expenses will be dynamically loaded here by JavaScript -->
+                            <li class="text-gray-500 text-center py-4" id="no-expenses-message">No expenses added yet.</li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login/Registration Modal -->
+    <div id="auth-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button id="close-modal" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition duration-200">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <h2 class="text-2xl font-bold text-center text-purple-700 mb-6" id="modal-title">Login to Expense Tracker</h2>
+
+            <div id="message-box" class="message-box"></div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="auth-username" class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                    <input type="text" id="auth-username" name="username" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 transition duration-200" required>
+                </div>
+                <div>
+                    <label for="auth-password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="auth-password" name="password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500 transition duration-200" required>
+                </div>
+                <button type="submit" class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold text-lg shadow-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 transition duration-300 ease-in-out transform hover:-translate-y-0.5">
+                    Login
+                </button>
+            </form>
+            <p class="text-center text-sm text-gray-600 mt-4">
+                Don't have an account? <a href="#" id="register-link" class="text-purple-600 hover:underline">Register</a>
+                <!-- Note: Registration functionality is not implemented in this example. -->
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // IMPORTANT: DO NOT open this HTML file directly in your browser (e.g., file:///C:/...).
+        // This application requires a running Django server to function correctly,
+        // as it makes API calls to the backend for authentication and data management.
+        //
+        // To run:
+        // 1. Ensure your Django project is set up and all migrations are applied.
+        // 2. Start the Django development server in your terminal: `python manage.py runserver`
+        // 3. Access the application in your browser via the server's URL, e.g.:
+        //    http://127.0.0.1:8000/expenses/
+        //    or
+        //    http://127.0.0.1:8000/
+        //
+        // If you see "Failed to parse URL" errors, it means you are likely opening the file directly.
+
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        const expenseForm = document.getElementById('expense-form');
+        const descriptionInput = document.getElementById('description');
+        const amountInput = document.getElementById('amount');
+        const dateInput = document.getElementById('date');
+        const categorySelect = document.getElementById('category');
+        const submitButton = document.getElementById('submit-button');
+        const formTitle = document.getElementById('form-title');
+        const expenseList = document.getElementById('expense-list');
+        const noExpensesMessage = document.getElementById('no-expenses-message');
+        const filterCategorySelect = document.getElementById('filter-category');
+        const sortBySelect = document.getElementById('sort-by');
+
+        // Auth Modal Elements
+        const authModal = document.getElementById('auth-modal');
+        const closeModalButton = document.getElementById('close-modal');
+        const authLink = document.getElementById('auth-link');
+        const welcomeMessage = document.getElementById('welcome-message');
+        const loginForm = document.getElementById('login-form');
+        const authUsernameInput = document.getElementById('auth-username');
+        const authPasswordInput = document.getElementById('auth-password');
+        const mainContent = document.getElementById('main-content');
+        const messageBox = document.getElementById('message-box');
+        const registerLink = document.getElementById('register-link'); // For future registration
+
+        let expenses = []; // Array to store expenses
+        let editingExpenseId = null; // To track which expense is being edited
+        let expenseChart; // Chart.js instance
+
+        // Define the base path for your Django app's URLs
+        const BASE_APP_PATH = '/expenses/';
+
+        // Set default date to today
+        dateInput.value = new Date().toISOString().split('T')[0];
+
+        // --- Modal Functions ---
+        function showModal(message = '') {
+            authModal.classList.add('active');
+            mainContent.classList.add('blur-background');
+            if (message) {
+                messageBox.textContent = message;
+                messageBox.classList.add('active');
+            } else {
+                messageBox.classList.remove('active');
+                messageBox.textContent = '';
+            }
+        }
+
+        function hideModal() {
+            authModal.classList.remove('active');
+            mainContent.classList.remove('blur-background');
+            messageBox.classList.remove('active');
+            messageBox.textContent = '';
+            // Clear form fields
+            loginForm.reset();
+        }
+
+        function showMessage(message, type = 'error') {
+            messageBox.textContent = message;
+            messageBox.className = 'message-box active'; // Reset classes
+            if (type === 'error') {
+                messageBox.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+            } else if (type === 'success') {
+                messageBox.classList.add('bg-green-100', 'border-green-400', 'text-green-700');
+            } else if (type === 'info') {
+                 messageBox.classList.add('bg-blue-100', 'border-blue-400', 'text-blue-700');
+            }
+        }
+
+        // --- Authentication Functions ---
+
+        // Function to get CSRF token from Django's cookie
+        function getCsrfToken() {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    // Does this cookie string begin with the name we want?
+                    if (cookie.substring(0, 'csrftoken'.length + 1) === ('csrftoken' + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring('csrftoken'.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        async function checkAuthStatus() {
+            try {
+                const response = await fetch(`${BASE_APP_PATH}api/auth-status/`);
+                const data = await response.json();
+                if (data.is_authenticated) {
+                    welcomeMessage.textContent = `Welcome, ${data.username}!`;
+                    authLink.textContent = 'Logout';
+                    authLink.href = '#'; // Handle logout via JS
+                    authLink.removeEventListener('click', showModal); // Remove login listener
+                    authLink.addEventListener('click', handleLogout); // Add logout listener
+                    // If logged in, fetch expenses
+                    fetchExpenses();
+                    // Ensure the main content is not blurred if it was from a previous state
+                    mainContent.classList.remove('blur-background');
+                } else {
+                    welcomeMessage.textContent = '';
+                    authLink.textContent = 'Login';
+                    authLink.href = '#'; // Handle login via JS
+                    authLink.removeEventListener('click', handleLogout); // Remove logout listener
+                    authLink.addEventListener('click', showModal); // Add login listener
+                    // Clear expenses if not logged in
+                    expenses = [];
+                    renderExpenses();
+                    updateChart();
+                }
+            } catch (error) {
+                console.error('Error checking auth status:', error);
+                showMessage('Could not connect to the authentication server. Please ensure the Django server is running and accessible.', 'error');
+                welcomeMessage.textContent = '';
+                authLink.textContent = 'Login';
+                authLink.href = '#';
+                authLink.removeEventListener('click', handleLogout);
+                authLink.addEventListener('click', showModal);
+                // Clear expenses on error
+                expenses = [];
+                renderExpenses();
+                updateChart();
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = authUsernameInput.value;
+            const password = authPasswordInput.value;
+            const csrfToken = getCsrfToken();
+
+            try {
+                const response = await fetch(`${BASE_APP_PATH}login/`, {
+                    method: 'POST',
+                    headers: {
+                        // IMPORTANT: For form-urlencoded data, Django expects 'application/x-www-form-urlencoded'
+                        // However, if you're sending JSON, it should be 'application/json'.
+                        // Given the raw body `b'csrfmiddlewaretoken=...&username=admin&password=admin'`,
+                        // the frontend is sending form-urlencoded data.
+                        // So, the 'Content-Type' header should be set accordingly if you were using FormData.
+                        // But since we're using JSON.stringify for the body, the header should be 'application/json'.
+                        // Let's ensure the frontend is sending JSON, as the backend expects it.
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken // Send CSRF token for POST request
+                    },
+                    body: JSON.stringify({
+                        csrfmiddlewaretoken: csrfToken, // Include CSRF token in JSON body
+                        username: username,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('Login successful!', 'success');
+                    setTimeout(() => {
+                        hideModal();
+                        // Redirect to the main expense page after successful login
+                        window.location.href = BASE_APP_PATH;
+                    }, 1000); // Hide modal after a short delay
+                } else {
+                    showMessage(data.error || 'Login failed. Please check your credentials.', 'error');
+                }
+            } catch (error) {
+                console.error('Error during login:', error);
+                showMessage('An unexpected error occurred during login. Please check your network connection and server status.', 'error');
+            }
+        }
+
+        async function handleLogout(e) {
+            e.preventDefault();
+            const csrfToken = getCsrfToken();
+
+            try {
+                const response = await fetch(`${BASE_APP_PATH}logout/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': csrfToken // Send CSRF token for POST request
+                    }
+                });
+
+                if (response.ok) {
+                    // Django's logout view typically redirects or returns a 200.
+                    // We'll just update the UI based on the auth status check.
+                    checkAuthStatus();
+                } else {
+                    console.error('Logout failed.');
+                    showMessage('Logout failed. Please try again.', 'error');
+                }
+            } catch (error) {
+                console.error('Error during logout:', error);
+                showMessage('An unexpected error occurred during logout. Please check your network connection and server status.', 'error');
+            }
+        }
+
+        // --- Expense Management Functions ---
+
+        // Function to fetch expenses from the backend
+        async function fetchExpenses() {
+            try {
+                const response = await fetch(`${BASE_APP_PATH}api/expenses/`); // Correct API endpoint
+                if (!response.ok) {
+                    // If not authenticated, the backend might return 403 or redirect
+                    // Handle this gracefully, e.g., by logging out the frontend
+                    if (response.status === 403) {
+                        console.warn('Not authenticated. Clearing local expenses.');
+                        expenses = []; // Clear expenses if not authorized
+                        checkAuthStatus(); // Re-check auth status to show login
+                        return;
+                    }
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                expenses = data.expenses.map(exp => ({ ...exp, amount: parseFloat(exp.amount) }));
+                renderExpenses();
+                updateChart();
+            } catch (error) {
+                console.error('Error fetching expenses:', error);
+                showMessage('Could not fetch expenses. Please ensure the Django server is running and you are logged in.', 'error');
+            }
+        }
+
+        // Function to add/update an expense
+        async function saveExpense(expenseData) {
+            const csrfToken = getCsrfToken();
+            try {
+                let response;
+                if (editingExpenseId) {
+                    // Update existing expense
+                    response = await fetch(`${BASE_APP_PATH}api/expenses/${editingExpenseId}/`, { // Correct API endpoint
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken
+                        },
+                        body: JSON.stringify(expenseData)
+                    });
+                    const updatedExpense = await response.json();
+                    expenses = expenses.map(exp => exp.id === editingExpenseId ? { ...updatedExpense, amount: parseFloat(updatedExpense.amount) } : exp);
+
+                } else {
+                    // Add new expense
+                    response = await fetch(`${BASE_APP_PATH}api/expenses/`, { // Correct API endpoint
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken
+                        },
+                        body: JSON.stringify(expenseData)
+                    });
+                    const newExpense = await response.json();
+                    expenses.push({ ...newExpense, amount: parseFloat(newExpense.amount) });
+                }
+
+                resetForm();
+                renderExpenses();
+                updateChart();
+            } catch (error) {
+                console.error('Error saving expense:', error);
+                showMessage('Could not save expense. Please ensure the Django server is running and you are logged in.', 'error');
+            }
+        }
+
+        // Function to delete an expense
+        async function deleteExpense(id) {
+            // Using window.confirm for simplicity. In a production app, use a custom modal.
+            if (!window.confirm('Are you sure you want to delete this expense?')) {
+                return;
+            }
+            const csrfToken = getCsrfToken();
+            try {
+                await fetch(`${BASE_APP_PATH}api/expenses/${id}/`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': csrfToken }
+                }); // Correct API endpoint
+                expenses = expenses.filter(exp => exp.id !== id);
+                if (editingExpenseId === id) {
+                    resetForm();
+                }
+                renderExpenses();
+                updateChart();
+            } catch (error) {
+                console.error('Error deleting expense:', error);
+                showMessage('Could not delete expense. Please ensure the Django server is running and you are logged in.', 'error');
+            }
+        }
+
+        // Function to populate form for editing
+        function editExpense(expense) {
+            editingExpenseId = expense.id;
+            descriptionInput.value = expense.description;
+            amountInput.value = expense.amount;
+            dateInput.value = expense.date;
+            categorySelect.value = expense.category;
+            submitButton.textContent = 'Update Expense';
+            formTitle.textContent = 'Edit Expense';
+        }
+
+        // Function to reset the form
+        function resetForm() {
+            editingExpenseId = null;
+            expenseForm.reset();
+            dateInput.value = new Date().toISOString().split('T')[0]; // Reset date to today
+            submitButton.textContent = 'Add Expense';
+            formTitle.textContent = 'Add New Expense';
+        }
+
+        // Function to render expenses in the list
+        function renderExpenses() {
+            const filterCategory = filterCategorySelect.value;
+            const sortBy = sortBySelect.value;
+
+            let filtered = expenses;
+
+            if (filterCategory !== 'All') {
+                filtered = filtered.filter(exp => exp.category === filterCategory);
+            }
+
+            // Sort in memory (as Django's orderBy can cause index issues if not handled)
+            const sorted = [...filtered].sort((a, b) => {
+                if (sortBy === 'date-asc') {
+                    return new Date(a.date) - new Date(b.date);
+                } else if (sortBy === 'date-desc') {
+                    return new Date(b.date) - new Date(a.date);
+                } else if (sortBy === 'amount-asc') {
+                    return a.amount - b.amount;
+                } else if (sortBy === 'amount-desc') {
+                    return b.amount - a.amount;
+                }
+                return 0;
+            });
+
+            expenseList.innerHTML = ''; // Clear existing list
+
+            if (sorted.length === 0) {
+                noExpensesMessage.style.display = 'block';
+                expenseList.appendChild(noExpensesMessage);
+            } else {
+                noExpensesMessage.style.display = 'none';
+                sorted.forEach(expense => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between bg-white p-4 rounded-xl shadow-sm hover:shadow-md transition duration-200';
+                    li.innerHTML = `
+                        <div class="flex-1">
+                            <p class="font-semibold text-lg">${expense.description}</p>
+                            <p class="text-gray-600 text-sm">
+                                <span class="inline-flex items-center mr-2"><i data-lucide="calendar" class="w-3 h-3 mr-1"></i>${formatDate(expense.date)}</span>
+                                <span class="inline-flex items-center"><i data-lucide="tag" class="w-3 h-3 mr-1"></i>${expense.category}</span>
+                            </p>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="font-bold text-xl text-purple-700 mr-4">$${expense.amount.toFixed(2)}</span>
+                            <button data-id="${expense.id}" class="edit-btn text-blue-500 hover:text-blue-700 p-2 rounded-full hover:bg-blue-50 transition duration-200" title="Edit">
+                                <i data-lucide="edit" class="w-5 h-5"></i>
+                            </button>
+                            <button data-id="${expense.id}" class="delete-btn text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-50 transition duration-200 ml-2" title="Delete">
+                                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    `;
+                    expenseList.appendChild(li);
+                });
+                // Re-create Lucide icons for newly added elements
+                lucide.createIcons();
+            }
+        }
+
+        // Function to format date for display
+        function formatDate(dateString) {
+            const options = { year: 'numeric', month: 'short', day: 'numeric' };
+            return new Date(dateString).toLocaleDateString(undefined, options);
+        }
+
+        // Function to update the Chart.js graph
+        function updateChart() {
+            const dataMap = expenses.reduce((acc, expense) => {
+                acc[expense.category] = (acc[expense.category] || 0) + expense.amount;
+                return acc;
+            }, {});
+
+            const categories = Object.keys(dataMap);
+            const amounts = Object.values(dataMap);
+
+            const chartData = {
+                labels: categories,
+                datasets: [{
+                    label: 'Spending by Category',
+                    data: amounts,
+                    backgroundColor: [
+                        'rgba(139, 92, 246, 0.8)', // Purple-600
+                        'rgba(99, 102, 241, 0.8)', // Indigo-500
+                        'rgba(34, 197, 94, 0.8)',  // Green-500
+                        'rgba(250, 204, 21, 0.8)', // Yellow-400
+                        'rgba(239, 68, 68, 0.8)',  // Red-500
+                        'rgba(59, 130, 246, 0.8)', // Blue-500
+                        'rgba(249, 115, 22, 0.8)'  // Orange-500
+                    ],
+                    borderColor: [
+                        'rgba(139, 92, 246, 1)',
+                        'rgba(99, 102, 241, 1)',
+                        'rgba(34, 197, 94, 1)',
+                        'rgba(250, 204, 21, 1)',
+                        'rgba(239, 68, 68, 1)',
+                        'rgba(59, 130, 246, 1)',
+                        'rgba(249, 115, 22, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            };
+
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            font: {
+                                family: 'Inter'
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed.y !== null) {
+                                    label += new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.parsed.y);
+                                }
+                                return label;
+                            }
+                        },
+                        titleFont: { family: 'Inter' },
+                        bodyFont: { family: 'Inter' }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            font: {
+                                family: 'Inter'
+                            }
+                        },
+                        grid: {
+                            display: false
+                        }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '$' + value;
+                            },
+                            font: {
+                                family: 'Inter'
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    }
+                }
+            };
+
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+
+            if (expenseChart) {
+                expenseChart.data = chartData;
+                expenseChart.options = chartOptions;
+                expenseChart.update();
+            } else {
+                expenseChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: chartData,
+                    options: chartOptions
+                });
+            }
+        }
+
+        // Event Listeners
+        expenseForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const expenseData = {
+                description: descriptionInput.value,
+                amount: parseFloat(amountInput.value),
+                date: dateInput.value,
+                category: categorySelect.value,
+            };
+            if (isNaN(expenseData.amount) || expenseData.amount <= 0) {
+                showMessage('Please enter a valid positive amount.', 'error');
+                return;
+            }
+            await saveExpense(expenseData);
+        });
+
+        expenseList.addEventListener('click', (e) => {
+            if (e.target.closest('.delete-btn')) {
+                const id = parseInt(e.target.closest('.delete-btn').dataset.id);
+                deleteExpense(id);
+            } else if (e.target.closest('.edit-btn')) {
+                const id = parseInt(e.target.closest('.edit-btn').dataset.id);
+                const expenseToEdit = expenses.find(exp => exp.id === id);
+                if (expenseToEdit) {
+                    editExpense(expenseToEdit);
+                }
+            }
+        });
+
+        filterCategorySelect.addEventListener('change', renderExpenses);
+        sortBySelect.addEventListener('change', renderExpenses);
+
+        // Modal event listeners
+        authLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (authLink.textContent === 'Login') {
+                showModal();
+            }
+            // Logout is handled by handleLogout function directly
+        });
+
+        closeModalButton.addEventListener('click', hideModal);
+        authModal.addEventListener('click', (e) => {
+            if (e.target === authModal) { // Close modal if clicked outside content
+                hideModal();
+            }
+        });
+
+        loginForm.addEventListener('submit', handleLogin);
+
+        registerLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            showMessage('Registration functionality is not yet implemented.', 'info');
+            // In a real app, you would redirect to a registration page or show a registration form.
+        });
+
+
+        // Initial load
+        document.addEventListener('DOMContentLoaded', checkAuthStatus);
+    </script>
+</body>
+</html>
